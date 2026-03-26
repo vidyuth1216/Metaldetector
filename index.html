@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metal Detector – BC547 Circuit</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --panel: #111418;
+    --border: #1e2530;
+    --green: #00ff88;
+    --yellow: #f5c518;
+    --red: #ff3c3c;
+    --blue: #3af;
+    --copper: #b87333;
+    --copper2: #d4956a;
+    --text: #cdd6e0;
+    --dim: #556070;
+    --glow: 0 0 12px #00ff8888;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== HEADER ===== */
+  header {
+    text-align: center;
+    padding: 2rem 1rem 1rem;
+    position: relative;
+  }
+  header h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.4rem, 4vw, 2.8rem);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    color: var(--green);
+    text-shadow: var(--glow);
+  }
+  header p { color: var(--dim); font-size: 0.85rem; margin-top: 0.4rem; letter-spacing: 0.08em; }
+  .scanline {
+    position: fixed; inset: 0; pointer-events: none; z-index: 999;
+    background: repeating-linear-gradient(to bottom, transparent 0px, transparent 3px, rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px);
+  }
+
+  /* ===== MAIN GRID ===== */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    max-width: 1100px;
+    margin: 1.5rem auto;
+    padding: 0 1rem;
+    padding-bottom: 3rem;
+  }
+  @media(max-width: 720px) { .main-grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.4rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--green), transparent);
+    opacity: 0.5;
+  }
+  .card-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    color: var(--green);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  /* ===== DETECTOR DEMO ===== */
+  #demo-card { grid-column: 1 / -1; }
+  .demo-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 0;
+    position: relative;
+  }
+
+  /* Interactive Area inside Demo */
+  .interactive-area {
+    position: relative;
+    width: 100%;
+    max-width: 800px;
+    height: 380px;
+    background: #0d1018;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  /* Detector body */
+  .detector-wrap {
+    position: relative;
+    width: 250px;
+    height: 200px;
+    user-select: none;
+    pointer-events: none; /* Let drag hit the container */
+  }
+  .detector-handle {
+    position: absolute;
+    left: 50%; top: 0;
+    transform: translateX(-50%);
+    width: 18px; height: 100px;
+    background: linear-gradient(90deg, #2a3040, #3a4558, #2a3040);
+    border-radius: 9px;
+    border: 1px solid #445;
+  }
+  .detector-arm {
+    position: absolute;
+    left: 50%; top: 80px;
+    width: 140px; height: 12px;
+    transform-origin: left center;
+    transform: translateY(-50%) rotate(30deg);
+    background: linear-gradient(180deg, #3a4558, #2a3040);
+    border-radius: 6px;
+    border: 1px solid #445;
+  }
+  .detector-coil-wrap {
+    position: absolute;
+    bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 160px; height: 60px;
+  }
+  .detector-coil {
+    width: 160px; height: 55px;
+    border-radius: 50%;
+    border: 3px solid var(--copper);
+    background: transparent;
+    position: relative;
+    box-shadow: 0 0 0 5px rgba(184,115,51,0.15), 0 0 0 10px rgba(184,115,51,0.08);
+    transition: box-shadow 0.2s;
+  }
+  .detector-coil::after {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    border: 2px solid rgba(184,115,51,0.5);
+  }
+  .coil-ring {
+    position: absolute;
+    inset: 12px;
+    border-radius: 50%;
+    border: 2px dashed rgba(184,115,51,0.3);
+  }
+
+  /* Draggable Detector Container */
+  .detector-swing {
+    position: absolute;
+    width: 250px; height: 200px;
+    left: 20px; top: 20px;
+    cursor: grab;
+    z-index: 100;
+  }
+  .detector-swing:active { cursor: grabbing; }
+
+  /* Ground strip filling bottom */
+  .ground-strip {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 40px;
+    background: repeating-linear-gradient(90deg, #1a2030 0px, #1e2538 10px, #1a2030 20px);
+    border-top: 2px solid #2a3040;
+    display: flex;
+    align-items: flex-end;
+  }
+  
+  /* Objects */
+  .item-object {
+    position: absolute;
+    bottom: 5px;
+    height: 20px;
+    border-radius: 4px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-family: 'Orbitron', sans-serif;
+    color: #fff;
+    user-select: none;
+    padding: 0 10px;
+  }
+  .metal-object {
+    left: 20%;
+    background: linear-gradient(135deg, #aaa, #ddd, #888);
+    border: 1px solid #666;
+  }
+  .metal-object.on-detector {
+    box-shadow: 0 0 18px 6px #fff8, 0 0 40px 10px var(--yellow);
+  }
+  .non-metal-object {
+    left: 70%;
+    background: linear-gradient(135deg, #8B5A2B, #CD853F); /* Wood color */
+    border: 1px solid #5C3A18;
+    color: #ffd;
+  }
+  
+  /* Detection field */
+  .detect-field {
+    position: absolute;
+    bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 160px; height: 60px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0,255,136,0.0) 0%, transparent 80%);
+    transition: background 0.3s;
+    pointer-events: none;
+  }
+  .detect-field.active {
+    background: radial-gradient(ellipse, rgba(0,255,136,0.25) 0%, rgba(0,255,136,0.05) 70%, transparent 100%);
+    animation: fieldPulse 0.4s infinite alternate;
+  }
+  @keyframes fieldPulse {
+    from { opacity: 0.6; }
+    to { opacity: 1; }
+  }
+
+  /* Controls */
+  .controls {
+    display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; justify-content: center;
+  }
+  .btn {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.7rem; letter-spacing: 0.15em;
+    padding: 0.55rem 1.2rem;
+    border-radius: 6px;
+    border: none; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-green {
+    background: var(--green); color: #000;
+    box-shadow: 0 0 10px #00ff8855;
+  }
+  .btn-green:hover { box-shadow: 0 0 20px #00ff88aa; transform: scale(1.04); }
+  .btn-red {
+    background: var(--red); color: #fff;
+    box-shadow: 0 0 10px #ff3c3c55;
+  }
+
+  /* Status */
+  .status-bar {
+    display: flex; gap: 1.5rem; align-items: center; justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .status-indicator {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.78rem; letter-spacing: 0.1em;
+  }
+  .led {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #222; border: 2px solid #333;
+    transition: all 0.2s;
+  }
+  .led.on-green { background: var(--green); border-color: var(--green); box-shadow: 0 0 10px var(--green); }
+  .led.on-red { background: var(--red); border-color: var(--red); box-shadow: 0 0 10px var(--red); animation: blink 0.3s infinite; }
+  .led.on-yellow { background: var(--yellow); border-color: var(--yellow); box-shadow: 0 0 10px var(--yellow); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Buzzer */
+  .buzzer-viz {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: #1a1a2e;
+    border: 2px solid #333;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem;
+    position: relative;
+    transition: all 0.2s;
+  }
+  .buzzer-viz.buzzing {
+    border-color: var(--red);
+    box-shadow: 0 0 20px var(--red);
+    animation: buzzVib 0.15s infinite;
+  }
+  @keyframes buzzVib {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-2px); }
+    75% { transform: translateX(2px); }
+  }
+  .buzzer-wave {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid var(--red);
+    opacity: 0;
+    animation: none;
+  }
+  .buzzer-viz.buzzing .buzzer-wave:nth-child(1) {
+    inset: -8px; animation: waveOut 0.6s infinite 0s;
+  }
+  .buzzer-viz.buzzing .buzzer-wave:nth-child(2) {
+    inset: -16px; animation: waveOut 0.6s infinite 0.2s;
+  }
+  .buzzer-viz.buzzing .buzzer-wave:nth-child(3) {
+    inset: -24px; animation: waveOut 0.6s infinite 0.4s;
+  }
+  @keyframes waveOut {
+    0% { opacity: 0.8; transform: scale(0.8); }
+    100% { opacity: 0; transform: scale(1.4); }
+  }
+
+  /* ===== CIRCUIT DIAGRAM ===== */
+  #circuit-card { grid-column: 1 / -1; }
+  .circuit-svg-wrap { width: 100%; overflow-x: auto; }
+  svg.circuit { display: block; margin: 0 auto; }
+
+  /* ===== COMPONENT INFO ===== */
+  .comp-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); gap: 0.8rem;
+  }
+  .comp-item {
+    background: #0d1018;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.8rem;
+    text-align: center;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    cursor: default;
+  }
+  .comp-item:hover { border-color: var(--green); box-shadow: 0 0 10px #00ff8822; }
+  .comp-icon { font-size: 1.8rem; margin-bottom: 0.4rem; }
+  .comp-name { font-size: 0.7rem; color: var(--green); letter-spacing: 0.1em; }
+  .comp-spec { font-size: 0.65rem; color: var(--dim); margin-top: 0.2rem; }
+
+  /* ===== HOW IT WORKS ===== */
+  .steps { display: flex; flex-direction: column; gap: 0.8rem; }
+  .step {
+    display: flex; gap: 1rem; align-items: flex-start;
+    background: #0d1018; border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.8rem 1rem;
+  }
+  .step-num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1rem; font-weight: 700;
+    color: var(--green); min-width: 2rem; text-align: center;
+    line-height: 1.4;
+  }
+  .step-text { font-size: 0.8rem; line-height: 1.6; color: var(--text); }
+  .step-text strong { color: var(--yellow); }
+
+  /* ===== APPLICATIONS ===== */
+  #applications-card { grid-column: 1 / -1; }
+  .app-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+  }
+  @media(max-width: 720px) { .app-grid { grid-template-columns: 1fr; } }
+  .app-item {
+    background: #0d1018;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--blue);
+    border-radius: 8px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .app-item:hover {
+    transform: translateY(-2px);
+    border-color: var(--blue);
+    box-shadow: 0 4px 12px rgba(51, 170, 255, 0.15);
+  }
+  .app-title { font-family: 'Orbitron', sans-serif; color: var(--blue); font-size: 0.85rem; letter-spacing: 0.1em; }
+  .app-desc { font-size: 0.75rem; color: var(--text); }
+
+  /* ===== SIGNAL WAVEFORM ===== */
+  #waveform { width: 100%; height: 80px; display: block; border-radius: 6px; }
+
+  /* ===== PRESET SLIDER ===== */
+  .preset-row {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    background: #0d1018;
+    padding: 10px 15px;
+    border-radius: 8px;
+    border: 1px solid #1e2530;
+  }
+  .preset-row label { font-size: 0.75rem; color: var(--dim); white-space: nowrap; }
+  input[type=range] {
+    -webkit-appearance: none;
+    flex: 1; min-width: 120px;
+    height: 6px; background: #1e2530; border-radius: 3px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--green); cursor: pointer;
+    box-shadow: 0 0 6px var(--green);
+  }
+  .preset-val { font-size: 0.8rem; color: var(--green); min-width: 60px; font-weight: bold; }
+
+  /* Audio context notice */
+  #audio-note { font-size: 0.85rem; color: var(--yellow); text-align: center; margin-top: 0.5rem; font-weight: bold; }
+  .object-label { position: absolute; top: -20px; font-size: 10px; color: var(--dim); white-space: nowrap; left: 50%; transform: translateX(-50%); }
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+
+<header>
+  <h1>⚡ METAL DETECTOR</h1>
+  <p>BC547 TRANSISTOR OSCILLATOR CIRCUIT — INTERACTIVE DEMO</p>
+</header>
+
+<div class="main-grid">
+
+  <!-- ===== DEMO ===== -->
+  <div class="card" id="demo-card">
+    <div class="card-title">▶ Live Demo — Drag Detector Over Objects</div>
+    <div class="demo-stage">
+
+      <div class="interactive-area" id="interactiveArea">
+        <!-- Draggable detector -->
+        <div class="detector-swing" id="detectorSwing">
+          <div class="detector-wrap">
+            <div class="detector-handle"></div>
+            <div class="detector-arm"></div>
+            <div class="detector-coil-wrap" id="coilWrap">
+              <div class="detector-coil" id="detCoil">
+                <div class="coil-ring"></div>
+              </div>
+              <div class="detect-field" id="detectField"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ground -->
+        <div class="ground-strip">
+          <div class="item-object metal-object" id="metalObj" title="Metal Coin/Alloy">
+            <span class="object-label">METAL</span>
+            C☉IN
+          </div>
+          <div class="item-object non-metal-object" id="nonMetalObj" title="Wood Block">
+            <span class="object-label">NON-METAL</span>
+            W🪵OD
+          </div>
+        </div>
+      </div>
+
+      <!-- Status -->
+      <div class="status-bar">
+        <div class="status-indicator">
+          <div class="led on-green" id="ledPower"></div>
+          <span>POWER</span>
+        </div>
+        <div class="status-indicator">
+          <div class="led" id="ledSwitch"></div>
+          <span>SWITCH</span>
+        </div>
+        <div class="status-indicator">
+          <div class="led" id="ledDetect"></div>
+          <span>DETECT</span>
+        </div>
+        <div class="buzzer-viz" id="buzzerViz">
+          <div class="buzzer-wave"></div>
+          <div class="buzzer-wave"></div>
+          <div class="buzzer-wave"></div>
+          🔔
+        </div>
+      </div>
+
+      <!-- Waveform -->
+      <canvas id="waveform"></canvas>
+
+      <!-- Controls & Preset -->
+      <div class="preset-row" style="width:100%;max-width:460px">
+        <label>SENSITIVITY (PRESET)</label>
+        <input type="range" id="presetSlider" min="20" max="100" value="70">
+        <span class="preset-val" id="presetVal">70 KΩ</span>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-green" id="btnSwitch" onclick="toggleSwitch()">🔌 SWITCH ON</button>
+      </div>
+      <div id="audio-note">Turn SWITCH ON, then drag the detector over the items!</div>
+    </div>
+  </div>
+
+  <!-- ===== CIRCUIT DIAGRAM ===== -->
+  <div class="card" id="circuit-card">
+    <div class="card-title">⚡ Circuit Schematic — BC547 Metal Detector</div>
+    <div class="circuit-svg-wrap">
+      <svg class="circuit" viewBox="0 0 820 360" width="820" height="360" xmlns="http://www.w3.org/2000/svg" font-family="Share Tech Mono, monospace">
+        <defs>
+          <marker id="arr" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
+            <polygon points="0 0, 7 3.5, 0 7" fill="#00ff88"/>
+          </marker>
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="2" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <rect width="820" height="360" fill="#0d1018" rx="8"/>
+        <pattern id="grid" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+          <path d="M20,0 L0,0 L0,20" fill="none" stroke="#1a2030" stroke-width="0.5"/>
+        </pattern>
+        <rect width="820" height="360" fill="url(#grid)"/>
+
+        <!-- VCC / GND Rails -->
+        <line x1="40" y1="40" x2="780" y2="40" stroke="#ff5555" stroke-width="1.5" stroke-dasharray="6,3"/>
+        <text x="44" y="34" fill="#ff5555" font-size="10">VCC (9V)</text>
+        <line x1="40" y1="320" x2="780" y2="320" stroke="#4488ff" stroke-width="1.5" stroke-dasharray="6,3"/>
+        <text x="44" y="335" fill="#4488ff" font-size="10">GND</text>
+
+        <!-- Components and Labels implementation from original SVG -->
+        <line x1="100" y1="40" x2="100" y2="70" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="100" y1="90" x2="100" y2="110" stroke="#00ff88" stroke-width="1.5"/>
+        <circle cx="100" cy="72" r="3" fill="#00ff88"/><circle cx="100" cy="88" r="3" fill="#00ff88"/>
+        <line x1="100" y1="72" x2="108" y2="80" stroke="#00ff88" stroke-width="1.5"/>
+        <text x="112" y="84" fill="#f5c518" font-size="10">SW1</text>
+
+        <path d="M100,110 C90,120 90,135 100,140 C110,145 120,135 120,125 C120,115 110,108 100,108" fill="none" stroke="#b87333" stroke-width="2"/>
+        <path d="M100,138 C90,148 90,163 100,168 C110,173 120,163 120,153 C120,143 110,136 100,136" fill="none" stroke="#b87333" stroke-width="2"/>
+        <path d="M100,166 C90,176 90,191 100,196 C110,201 120,191 120,181 C120,171 110,164 100,164" fill="none" stroke="#b87333" stroke-width="2"/>
+        <line x1="100" y1="194" x2="100" y2="210" stroke="#b87333" stroke-width="1.5"/>
+        <text x="56" y="160" fill="#b87333" font-size="10">L1 COIL</text>
+
+        <line x1="100" y1="210" x2="180" y2="210" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="200" y1="200" x2="200" y2="220" stroke="#00ff88" stroke-width="2.5"/>
+        <line x1="204" y1="200" x2="204" y2="220" stroke="#00ff88" stroke-width="2.5"/>
+        <line x1="180" y1="210" x2="200" y2="210" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="204" y1="210" x2="240" y2="210" stroke="#00ff88" stroke-width="1.5"/>
+        <text x="188" y="230" fill="#3af" font-size="10">C1 22pF</text>
+
+        <circle cx="300" cy="210" r="22" fill="none" stroke="#00ff88" stroke-width="1.5" filter="url(#glow)"/>
+        <line x1="240" y1="210" x2="278" y2="210" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="278" y1="195" x2="278" y2="225" stroke="#00ff88" stroke-width="2"/>
+        <line x1="278" y1="195" x2="295" y2="180" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="295" y1="180" x2="295" y2="140" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="278" y1="225" x2="295" y2="240" stroke="#00ff88" stroke-width="1.5"/>
+        <polygon points="288,234 298,240 290,247" fill="#00ff88"/>
+        <line x1="295" y1="240" x2="295" y2="280" stroke="#00ff88" stroke-width="1.5"/>
+        <text x="305" y="200" fill="#f5c518" font-size="11" font-weight="bold">Q1</text>
+        <text x="303" y="213" fill="#f5c518" font-size="9">BC547</text>
+
+        <line x1="240" y1="210" x2="240" y2="280" stroke="#00ff88" stroke-width="1.5"/>
+        <rect x="228" y="260" width="24" height="40" rx="3" fill="none" stroke="#f5c518" stroke-width="1.5"/>
+        <line x1="240" y1="300" x2="240" y2="320" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="228" y1="280" x2="220" y2="280" stroke="#f5c518" stroke-width="1"/>
+        <polygon points="220,278 212,280 220,282" fill="#f5c518"/>
+        <text x="132" y="274" fill="#f5c518" font-size="9">PRESET</text>
+
+        <line x1="295" y1="140" x2="380" y2="140" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="380" y1="130" x2="380" y2="150" stroke="#00ff88" stroke-width="2.5"/>
+        <line x1="384" y1="130" x2="384" y2="150" stroke="#00ff88" stroke-width="2.5"/>
+        <line x1="384" y1="140" x2="420" y2="140" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="420" y1="140" x2="420" y2="40" stroke="#ff5555" stroke-width="1.5"/>
+        <text x="370" y="120" fill="#3af" font-size="10">C2 103</text>
+
+        <line x1="295" y1="140" x2="295" y2="110" stroke="#00ff88" stroke-width="1.5"/>
+        <rect x="283" y="70" width="24" height="40" rx="3" fill="none" stroke="#f5c518" stroke-width="1.5"/>
+        <line x1="295" y1="70" x2="295" y2="40" stroke="#ff5555" stroke-width="1.5"/>
+        <text x="305" y="90" fill="#f5c518" font-size="9">R1</text>
+
+        <circle cx="540" cy="210" r="22" fill="none" stroke="#00ff88" stroke-width="1.5" filter="url(#glow)"/>
+        <line x1="440" y1="210" x2="518" y2="210" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="518" y1="195" x2="518" y2="225" stroke="#00ff88" stroke-width="2"/>
+        <line x1="518" y1="195" x2="535" y2="180" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="535" y1="180" x2="535" y2="140" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="518" y1="225" x2="535" y2="240" stroke="#00ff88" stroke-width="1.5"/>
+        <polygon points="528,234 538,240 530,247" fill="#00ff88"/>
+        <line x1="535" y1="240" x2="535" y2="320" stroke="#00ff88" stroke-width="1.5"/>
+        <text x="548" y="200" fill="#f5c518" font-size="11" font-weight="bold">Q2</text>
+        <text x="546" y="213" fill="#f5c518" font-size="9">BC547</text>
+
+        <line x1="295" y1="280" x2="440" y2="280" stroke="#00ff88" stroke-width="1.5"/>
+        <line x1="440" y1="280" x2="440" y2="210" stroke="#00ff88" stroke-width="1.5"/>
+
+        <line x1="535" y1="140" x2="535" y2="100" stroke="#00ff88" stroke-width="1.5"/>
+        <ellipse cx="535" cy="80" rx="16" ry="12" fill="none" stroke="#ff3c3c" stroke-width="2"/>
+        <text x="525" y="84" fill="#ff3c3c" font-size="10">BZ</text>
+        <line x1="535" y1="68" x2="535" y2="40" stroke="#ff5555" stroke-width="1.5"/>
+
+        <line x1="295" y1="280" x2="295" y2="320" stroke="#4488ff" stroke-width="1.5"/>
+        <text x="34" y="17" fill="#556070" font-size="11">BC547 COLPITTS-STYLE METAL DETECTOR</text>
+        <text x="600" y="17" fill="#556070" font-size="9">9V BATTERY OPERATED</text>
+        
+        <path d="M 360 210 Q 400 170 440 210" fill="none" stroke="#00ff88" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arr)" opacity="0.6"/>
+        <text x="370" y="185" fill="#556070" font-size="9">OSCILLATION</text>
+
+        <text x="630" y="200" fill="#00ff88" font-size="10" id="svgDetectLabel">◉ FIELD STABLE</text>
+        <rect x="620" y="188" width="120" height="18" rx="3" fill="none" stroke="#00ff88" stroke-width="0.8" opacity="0.5"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ===== COMPONENTS ===== -->
+  <div class="card">
+    <div class="card-title">🔧 Components</div>
+    <div class="comp-grid">
+      <div class="comp-item"><div class="comp-icon">🔌</div><div class="comp-name">BC547 × 2</div><div class="comp-spec">NPN Transistor<br>hFE 110–800</div></div>
+      <div class="comp-item"><div class="comp-icon">⚡</div><div class="comp-name">22pF Cap</div><div class="comp-spec">C1 Ceramic<br>Coil Coupling</div></div>
+      <div class="comp-item"><div class="comp-icon">⚡</div><div class="comp-name">103 Cap</div><div class="comp-spec">C2 = 10nF<br>Feedback/Filter</div></div>
+      <div class="comp-item"><div class="comp-icon">🌀</div><div class="comp-name">Copper Coil</div><div class="comp-spec">~50–100 turns<br>Search Coil L1</div></div>
+      <div class="comp-item"><div class="comp-icon">🎛️</div><div class="comp-name">100KΩ Preset</div><div class="comp-spec">VR1 Trimmer<br>Sensitivity Adj.</div></div>
+      <div class="comp-item"><div class="comp-icon">🔔</div><div class="comp-name">Buzzer</div><div class="comp-spec">Active / Piezo<br>5V or 9V</div></div>
+      <div class="comp-item"><div class="comp-icon">🔘</div><div class="comp-name">Switch SW1</div><div class="comp-spec">SPST<br>Power ON/OFF</div></div>
+      <div class="comp-item"><div class="comp-icon">🔋</div><div class="comp-name">9V Battery</div><div class="comp-spec">PP3 / 6F22<br>Power Supply</div></div>
+    </div>
+  </div>
+
+  <!-- ===== HOW IT WORKS ===== -->
+  <div class="card">
+    <div class="card-title">📖 How It Works</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">01</div><div class="step-text"><strong>Oscillator Stage (Q1 + Coil + 22pF):</strong> Q1 forms a Colpitts-style LC oscillator. The copper coil and 22pF capacitor set the resonant frequency.</div></div>
+      <div class="step"><div class="step-num">02</div><div class="step-text"><strong>Electromagnetic Field:</strong> The oscillating current through the coil generates an alternating magnetic field around the coil radiating outwards.</div></div>
+      <div class="step"><div class="step-num">03</div><div class="step-text"><strong>Metal Detection:</strong> When a metallic object enters the field, <strong>eddy currents</strong> are induced in it, creating an opposing magnetic field that affects the coil's inductance. A non-metal object like wood will <em>not</em> induce eddy currents, keeping the field stable.</div></div>
+      <div class="step"><div class="step-num">04</div><div class="step-text"><strong>Driver Stage:</strong> The disturbed signal from Q1's collector is coupled to Q2's base. Q2 amplifies this change in oscillation amplitude.</div></div>
+      <div class="step"><div class="step-num">05</div><div class="step-text"><strong>Buzzer Activation:</strong> Q2 is driven into conduction when the signal drops, allowing current to flow through the buzzer at its collector.</div></div>
+    </div>
+  </div>
+
+  <!-- ===== APPLICATIONS ===== -->
+  <div class="card" id="applications-card">
+    <div class="card-title">🌍 Real World Applications</div>
+    <div class="app-grid">
+      <div class="app-item">
+        <div class="app-title">🛡️ SECURITY & AVIATION</div>
+        <div class="app-desc">Used globally in walk-through gates and handheld wands at airports, schools, and events to detect concealed metallic weapons.</div>
+      </div>
+      <div class="app-item">
+        <div class="app-title">🏺 ARCHAEOLOGY</div>
+        <div class="app-desc">Treasure hunting devices to locate buried historical coins, gold, silver, and other metallic relics buried underground or underwater.</div>
+      </div>
+      <div class="app-item">
+        <div class="app-title">🏭 INDUSTRIAL SAFETY</div>
+        <div class="app-desc">Food and medication processing plants use scanners on conveyor belts to ensure no metal shards break off into consumer products.</div>
+      </div>
+      <div class="app-item">
+        <div class="app-title">🏗️ CIVIL ENGINEERING</div>
+        <div class="app-desc">Construction workers use specialized detectors to map out hidden rebar grids and pipes in concrete walls or underground before drilling.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===== STATE =====
+let powered = false;
+let detected = false;
+let sensitivity = 70;
+let animFrame;
+let audioCtx = null;
+let buzzOscillator = null;
+let buzzGain = null;
+let wavePhase = 0;
+
+const btnSwitch  = document.getElementById('btnSwitch');
+const ledSwitch  = document.getElementById('ledSwitch');
+const ledDetect  = document.getElementById('ledDetect');
+const ledPower   = document.getElementById('ledPower');
+const buzzerViz  = document.getElementById('buzzerViz');
+const detectField= document.getElementById('detectField');
+const detCoil    = document.getElementById('detCoil');
+const metalObj   = document.getElementById('metalObj');
+const nonMetalObj= document.getElementById('nonMetalObj');
+const presetSlider = document.getElementById('presetSlider');
+const presetVal  = document.getElementById('presetVal');
+const svgLabel   = document.getElementById('svgDetectLabel');
+const canvas     = document.getElementById('waveform');
+const ctx2d      = canvas.getContext('2d');
+const detectorSwing = document.getElementById('detectorSwing');
+const interactiveArea = document.getElementById('interactiveArea');
+const coilWrap   = document.getElementById('coilWrap');
+
+canvas.width  = canvas.parentElement.offsetWidth || 400;
+canvas.height = 80;
+window.addEventListener('resize', () => canvas.width = canvas.parentElement.offsetWidth || 400);
+
+// ===== AUDIO =====
+function startAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (buzzOscillator) return;
+  buzzOscillator = audioCtx.createOscillator();
+  buzzGain = audioCtx.createGain();
+  buzzOscillator.type = 'square';
+  buzzOscillator.frequency.value = 880;
+  buzzGain.gain.value = 0.15;
+  buzzOscillator.connect(buzzGain);
+  buzzGain.connect(audioCtx.destination);
+  buzzOscillator.start();
+}
+function stopAudio() {
+  if (buzzOscillator) {
+    buzzOscillator.stop();
+    buzzOscillator.disconnect();
+    buzzOscillator = null;
+    buzzGain = null;
+  }
+}
+
+// ===== TOGGLE SWITCH =====
+function toggleSwitch() {
+  powered = !powered;
+  if (powered) {
+    btnSwitch.textContent = '🔌 SWITCH OFF';
+    btnSwitch.classList.remove('btn-green');
+    btnSwitch.classList.add('btn-red');
+    ledSwitch.classList.add('on-yellow');
+    document.getElementById('audio-note').textContent = '✅ Powered ON — Drag detector coil to scan objects';
+    startLoop();
+  } else {
+    btnSwitch.textContent = '🔌 SWITCH ON';
+    btnSwitch.classList.remove('btn-red');
+    btnSwitch.classList.add('btn-green');
+    ledSwitch.classList.remove('on-yellow');
+    stopDetection();
+    stopLoop();
+    document.getElementById('audio-note').textContent = 'Circuit off. Turn switch ON to activate.';
+  }
+}
+
+function stopDetection() {
+  detected = false;
+  ledDetect.classList.remove('on-red');
+  buzzerViz.classList.remove('buzzing');
+  detectField.classList.remove('active');
+  detCoil.style.boxShadow = '';
+  metalObj.classList.remove('on-detector');
+  stopAudio();
+  if (svgLabel) { svgLabel.textContent = '◉ FIELD STABLE'; svgLabel.setAttribute('fill', '#00ff88'); }
+}
+
+function triggerDetect() {
+  if(!powered || detected) return;
+  detected = true;
+  ledDetect.classList.add('on-red');
+  buzzerViz.classList.add('buzzing');
+  detectField.classList.add('active');
+  detCoil.style.boxShadow = '0 0 30px 12px rgba(255,60,60,0.4), 0 0 60px 20px rgba(255,60,60,0.15)';
+  metalObj.classList.add('on-detector');
+  if (svgLabel) { svgLabel.textContent = '⚠ METAL DETECTED!'; svgLabel.setAttribute('fill', '#ff3c3c'); }
+  startAudio();
+}
+
+// ===== DRAG LOGIC & COLLISION =====
+let isDragging = false;
+let offsetX = 0, offsetY = 0;
+
+function startDrag(clientX, clientY) {
+  isDragging = true;
+  detectorSwing.style.transition = 'none';
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); // init audio on gesture
+  
+  const rect = detectorSwing.getBoundingClientRect();
+  const areaRect = interactiveArea.getBoundingClientRect();
+  
+  // Calculate offset of mouse from top-left of the detector swing wrapper
+  offsetX = clientX - rect.left;
+  offsetY = clientY - rect.top;
+}
+
+function doDrag(clientX, clientY) {
+  if (!isDragging) return;
+  
+  const areaRect = interactiveArea.getBoundingClientRect();
+  
+  // Calculate new Left/Top bounding to the area container
+  let newX = clientX - areaRect.left - offsetX;
+  let newY = clientY - areaRect.top - offsetY;
+
+  detectorSwing.style.left = newX + 'px';
+  detectorSwing.style.top = newY + 'px';
+}
+
+function endDrag() {
+  isDragging = false;
+}
+
+// Listeners
+detectorSwing.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+document.addEventListener('mousemove', (e) => doDrag(e.clientX, e.clientY));
+document.addEventListener('mouseup', endDrag);
+
+detectorSwing.addEventListener('touchstart', (e) => {
+  startDrag(e.touches[0].clientX, e.touches[0].clientY);
+  e.preventDefault();
+}, {passive: false});
+document.addEventListener('touchmove', (e) => {
+  doDrag(e.touches[0].clientX, e.touches[0].clientY);
+  if(isDragging) e.preventDefault();
+}, {passive: false});
+document.addEventListener('touchend', endDrag);
+
+
+// Continuous collision check inside the animation loop
+function checkCollision() {
+  if(!powered) return;
+
+  const mRect = metalObj.getBoundingClientRect();
+  const nRect = nonMetalObj.getBoundingClientRect();
+  
+  // Get coil position specifically in the document
+  const cRect = coilWrap.getBoundingClientRect();
+  
+  // Calculate centers
+  const cx = cRect.left + cRect.width/2;
+  const cy = cRect.top + cRect.height/2;
+
+  const mx = mRect.left + mRect.width/2;
+  const my = mRect.top + mRect.height/2;
+
+  // Sensitivity maps from 20 to 100 to an effective radius
+  const detectRadius = (cRect.width/2) * (sensitivity / 70); 
+  const distance = Math.sqrt(Math.pow(mx - cx, 2) + Math.pow(my - cy, 2));
+
+  if (distance < detectRadius) {
+    triggerDetect();
+  } else {
+    if(detected) stopDetection();
+  }
+}
+
+// ===== WAVEFORM ANIMATION =====
+function drawWave() {
+  const W = canvas.width, H = canvas.height;
+  ctx2d.clearRect(0,0,W,H);
+  ctx2d.fillStyle = '#0d1018';
+  ctx2d.fillRect(0,0,W,H);
+
+  // grid
+  ctx2d.strokeStyle = '#1a2030';
+  ctx2d.lineWidth = 0.5;
+  for (let x = 0; x < W; x += 40) { ctx2d.beginPath(); ctx2d.moveTo(x,0); ctx2d.lineTo(x,H); ctx2d.stroke(); }
+  for (let y = 0; y < H; y += 20) { ctx2d.beginPath(); ctx2d.moveTo(0,y); ctx2d.lineTo(W,y); ctx2d.stroke(); }
+  ctx2d.strokeStyle = '#1e2a30'; ctx2d.lineWidth = 1;
+  ctx2d.beginPath(); ctx2d.moveTo(0,H/2); ctx2d.lineTo(W,H/2); ctx2d.stroke();
+
+  if (!powered) {
+    ctx2d.fillStyle = '#334';
+    ctx2d.font = '11px Share Tech Mono';
+    ctx2d.fillText('NO SIGNAL — POWER OFF', W/2 - 80, H/2 + 4);
+    return;
+  }
+
+  // oscillation wave
+  const freq = detected ? 4.5 : 2;
+  const amp  = detected ? 30 : 16;
+  const color = detected ? '#ff3c3c' : '#00ff88';
+  wavePhase += detected ? 0.2 : 0.08;
+
+  ctx2d.beginPath();
+  ctx2d.strokeStyle = color;
+  ctx2d.lineWidth = 2;
+  ctx2d.shadowColor = color;
+  ctx2d.shadowBlur = 6;
+  for (let x = 0; x < W; x++) {
+    const t = (x / W) * Math.PI * 2 * freq + wavePhase;
+    const y = H/2 + Math.sin(t) * amp * (1 + 0.15*Math.sin(wavePhase*2));
+    x === 0 ? ctx2d.moveTo(x,y) : ctx2d.lineTo(x,y);
+  }
+  ctx2d.stroke();
+  ctx2d.shadowBlur = 0;
+
+  ctx2d.fillStyle = color;
+  ctx2d.font = '10px Share Tech Mono';
+  ctx2d.fillText(detected ? 'DISTURBED — METAL EDDY CURRENT EFFECT' : 'OSCILLATING SIGNAL (LC TANK)', 8, 14);
+}
+
+function startLoop() {
+  if (animFrame) return;
+  function loop() {
+    checkCollision();
+    drawWave();
+    animFrame = requestAnimationFrame(loop);
+  }
+  loop();
+}
+function stopLoop() {
+  if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+  drawWave();
+}
+
+// ===== PRESET =====
+presetSlider.addEventListener('input', () => {
+  sensitivity = +presetSlider.value;
+  presetVal.textContent = sensitivity + ' KΩ';
+  if (buzzOscillator) buzzOscillator.frequency.value = 440 + (sensitivity * 8);
+});
+
+// Initial draw
+drawWave();
+</script>
+</body>
+</html>
